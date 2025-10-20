@@ -1,13 +1,12 @@
 import jwt from 'jsonwebtoken';
-import { createError } from '../utils/error.js';
+import {createError} from '../utils/error.js';
 
 export const verifyToken = async (req, res, next) => {
     try {
         const token = req.headers.authtoken;
         if (!token) return next(createError(401, 'Token is required'))
 
-        const decodedData = await jwt.verify(token, process.env.JWT_SECRET);
-        req.user = decodedData;
+        req.user = await jwt.verify(token, process.env.JWT_SECRET);
 
         next();
     } catch (err) {
@@ -53,6 +52,23 @@ export const verifySuperAdmin = (req, res, next) => {
                 next();
             } else {
                 next(createError(403, 'Access denied'))
+            }
+        });
+    } catch (err) {
+        next(createError(500, err.message));
+    }
+};
+
+export const verifyIsSameUser = (req, res, next) => {
+    try {
+        verifyToken(req, res, () => {
+            const allowedRoles = ['manager', 'super_admin'];
+            const requestedUserId = req.params.userId;
+
+            if (req.user.uid === requestedUserId || allowedRoles.includes(req.user.role)) {
+                next();
+            } else {
+                next(createError(403, 'You are not allowed to access this user'));
             }
         });
     } catch (err) {

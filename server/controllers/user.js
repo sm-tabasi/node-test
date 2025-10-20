@@ -2,6 +2,7 @@ import User from '../models/user.js'
 import Lead from '../models/lead.js'
 import { createError } from '../utils/error.js'
 import bcrypt from 'bcryptjs'
+import validator from "validator";
 
 
 export const getUsers = async (req, res, next) => {
@@ -107,8 +108,13 @@ export const getEmployees = async (req, res, next) => {
 
 export const createClient = async (req, res, next) => {
     try {
+        const { email, username, phone } = req.body
 
-        const findedUser = await User.findOne({ email: req.body.email })
+        if (!username) return next(createError(400, 'Username is required'))
+        if (!phone || !validator.isMobilePhone(phone)) return next(createError(400, 'Phone is required'))
+        if (!validator.isEmail(email)) return next(createError(400, 'Invalid Email Address'))
+
+        const findedUser = await User.findOne({ email })
         if (Boolean(findedUser)) return next(createError(400, 'Email already exist'))
 
         const result = await User.create({ ...req.body, role: 'client' })
@@ -121,10 +127,15 @@ export const createClient = async (req, res, next) => {
 export const createEmployee = async (req, res, next) => {
     try {
 
-        const findedUser = await User.findOne({ username: req.body.username })
+        const { password, username, phone, email } = req.body
+        if (email && !validator.isEmail(email)) return next(createError(400, 'Invalid Email Address'))
+        if (!password) return next(createError(400, 'Password is required'))
+        if (!phone || !validator.isMobilePhone(phone)) return next(createError(400, 'Invalid Phone Number'))
+        if (!username) return next(createError(400, 'Username is required'))
+
+        const findedUser = await User.findOne({ username })
         if (Boolean(findedUser)) return next(createError(400, 'Username already exist'))
 
-        const { password } = req.body
         const hashedPassword = await bcrypt.hash(password, 12)
 
         const result = await User.create({ ...req.body, password: hashedPassword, role: 'employee' })
@@ -151,6 +162,31 @@ export const updateRole = async (req, res, next) => {
         next(createError(500, err.message))
     }
 }
+
+export const updateUser = async (req, res, next) => {
+    try {
+
+        const { userId } = req.params
+        const { password, firstName, lastName , username, phone, city ,CNIC ,email } = req.body
+
+        if (email && !validator.isEmail(email)) return next(createError(400, 'Invalid Email Address'))
+        if (phone && !validator.isisMobilePhone(phone)) return next(createError(400, 'Invalid Phone Number'))
+        if (username === null) return next(createError(400, 'Username is required'))
+
+        const findedUser = await User.findById(userId)
+        if (!findedUser) return next(createError(401, 'User not exist'))
+
+        const updatedUser = await User.findByIdAndUpdate(userId,
+            { password, firstName, lastName , username, phone, city ,CNIC ,email  }, { new: true })
+
+        res.status(200).json({ reuslt: updatedUser, message: 'user updated successfully', success: true })
+
+    } catch (err) {
+        next(createError(500, err.message))
+    }
+}
+
+
 
 export const deleteUser = async (req, res, next) => {
     try {
